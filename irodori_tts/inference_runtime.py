@@ -138,9 +138,9 @@ class RuntimeKey:
     codec_precision: str = "fp32"
     codec_deterministic_encode: bool = True
     codec_deterministic_decode: bool = True
-    # Encode reading text without rare long tokens (see token_split.py). The rule was tuned
-    # on v4.1 Small and is not evaluated on v5 yet.
-    split_rare_tokens: bool = False
+    # Split the words that v5 misreads as one token in reading text (see token_split.py). No
+    # effect for a checkpoint with another tokenizer than the one the words are listed for.
+    split_rare_tokens: bool = True
     low_vram: bool = False
     pin_memory: bool = True
     model_fp16_accum: bool = True
@@ -208,16 +208,10 @@ class InferenceRuntime:
         self.model_cfg = model_cfg
         self.train_cfg = train_cfg
         self.model = model
-        # Captions always use the tokenizer as trained; reading text can avoid rare tokens.
+        # Captions always use the tokenizer as trained; reading text can split listed words.
         self.caption_tokenizer = tokenizer
         self.tokenizer = tokenizer
-        if key.split_rare_tokens:
-            if model_cfg.text_tokenizer_repo != SPLIT_TOKENIZER_REPO:
-                raise ValueError(
-                    "split_rare_tokens is only available for checkpoints that use the "
-                    f"{SPLIT_TOKENIZER_REPO} tokenizer (its thresholds are on that tokenizer's "
-                    f"score scale); this checkpoint uses {model_cfg.text_tokenizer_repo}."
-                )
+        if key.split_rare_tokens and model_cfg.text_tokenizer_repo == SPLIT_TOKENIZER_REPO:
             self.tokenizer = tokenizer.with_rare_token_split()
         self.codec = codec
         self._host_parameters: list[tuple[torch.nn.Parameter, torch.Tensor]] = []

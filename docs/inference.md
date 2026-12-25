@@ -39,6 +39,7 @@ The examples use `infer.py`. The Gradio web UI (`gradio_app.py`) and the Python 
   - [Tuning](#tuning)
 - [Fast decoder](#fast-decoder)
 - [MeanFlow model](#meanflow-model)
+- [Words that v5 misreads](#words-that-v5-misreads)
 - [When the result is not what you wanted](#when-the-result-is-not-what-you-wanted)
 
 ## The inputs at a glance
@@ -677,6 +678,17 @@ uv run --no-sync python infer.py \
   --style-caption "明るく元気な話し方。テンポはやや速めで、はきはきと発音する。" \
   --output-wav outputs/meanflow.wav
 ```
+
+## Words that v5 misreads
+
+The tokenizer keeps many long phrases as one token. v5 garbles some of those that were rare
+in its training data, such as 源泉徴収票, although it reads them correctly from shorter tokens.
+`irodori_tts/v5_token_splits.tsv` lists such words with their splits, and the runtime applies
+it to the text (not to captions or tags) by default. Words that are not listed keep their
+tokens.
+
+To turn this off, use `--no-split-rare-tokens`, `RuntimeKey(..., split_rare_tokens=False)` or
+uncheck **Split misread words**.
 
 ## When the result is not what you wanted
 
