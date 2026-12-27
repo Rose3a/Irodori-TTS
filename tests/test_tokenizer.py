@@ -61,21 +61,34 @@ class ControlTokenTests(unittest.TestCase):
 
 class TokenSplitListTests(unittest.TestCase):
     def test_malformed_lines_are_errors(self):
-        good = "# comment\n\n源泉徴収票\t源泉|徴収|票\tany note\n"
+        good = (
+            "# comment\n\n源泉徴収票\t源泉|徴収|票\tany note\n"
+            "GOOGLE\tGoogle\tcase swap\n"
+            "SOFTWARE\tSoft|ware\tcase split\n"
+        )
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "splits.tsv"
             path.write_text(good, encoding="utf-8")
-            self.assertEqual(load_token_splits(path), {"源泉徴収票": ("源泉", "徴収", "票")})
+            self.assertEqual(
+                load_token_splits(path),
+                {
+                    "源泉徴収票": ("源泉", "徴収", "票"),
+                    "GOOGLE": ("Google",),
+                    "SOFTWARE": ("Soft", "ware"),
+                },
+            )
             for bad in (
                 "源泉徴収票\t源泉|徴収|票",  # listed twice
                 "キン肉マン",
                 "キン肉マン\tキン肉マン",
                 "キン肉マン\tキン||肉|マン",
                 "キン肉マン\tキン|肉",
+                "GOOGLE\tGOOGLE",
+                "GOOGLE\tGoogl",
             ):
                 with self.subTest(bad):
                     path.write_text(good + bad + "\n", encoding="utf-8")
-                    with self.assertRaisesRegex(ValueError, "splits.tsv, line 4"):
+                    with self.assertRaisesRegex(ValueError, "splits.tsv, line 6"):
                         load_token_splits(path)
 
 
@@ -123,6 +136,13 @@ class RareTokenSplitTests(unittest.TestCase):
         )
         for other in ("楽天市場で買う", "おめでとうございます"):
             self.assertEqual(self.pieces(self.split, other), self.pieces(self.plain, other))
+        # Case-variant 1-token swap and normalized case+split entries work in both EN and JP.
+        self.assertIn("Google", self.pieces(self.split, "昨日、GOOGLEの話"))
+        self.assertIn("Google", self.pieces(self.split, "Search on GOOGLE."))
+        soft = self.pieces(self.split, "昨日、SOFTWAREの話")
+        self.assertIn("Soft", soft)
+        self.assertIn("ware", soft)
+        self.assertIn("▁default", self.pieces(self.split, "The DEFAULT setting"))
 
     def test_every_listed_word_is_one_token_that_is_split_as_listed(self):
         backend = self.plain.tokenizer.backend_tokenizer

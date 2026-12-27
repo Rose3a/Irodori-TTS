@@ -32,8 +32,10 @@ TOKEN_SPLITS_PATH = Path(__file__).with_name("v5_token_splits.tsv")
 
 
 def load_token_splits(path: Path = TOKEN_SPLITS_PATH) -> dict[str, tuple[str, ...]]:
-    """Read ``word<TAB>token|token`` lines: word -> the tokens it is split into.
+    """Read ``word<TAB>token|token`` lines: word -> the replacement token(s).
 
+    Entries may split a token into shorter pieces, swap it for a better-trained case variant
+    (e.g. ``GOOGLE`` -> ``Google``), or both (e.g. ``SOFTWARE`` -> ``Soft|ware``).
     Further columns, ``#`` lines and blank lines are ignored.
     """
     splits: dict[str, tuple[str, ...]] = {}
@@ -42,10 +44,19 @@ def load_token_splits(path: Path = TOKEN_SPLITS_PATH) -> dict[str, tuple[str, ..
             continue
         word, _, rest = line.partition("\t")
         tokens = tuple(rest.partition("\t")[0].split("|"))
-        if len(tokens) < 2 or not all(tokens) or "".join(tokens) != word or word in splits:
+        joined = "".join(tokens)
+        if (
+            not word
+            or not tokens
+            or not all(tokens)
+            or len(joined) != len(word)
+            or joined.lower() != word.lower()
+            or tokens == (word,)
+            or word in splits
+        ):
             raise ValueError(
-                f"{path.name}, line {number}: {word!r} must be listed once, with two or more "
-                "tokens that are separated by '|' and join to the word"
+                f"{path.name}, line {number}: {word!r} must be listed once, with one or more "
+                "replacement tokens separated by '|' that match the word case-insensitively"
             )
         splits[word] = tokens
     return splits
